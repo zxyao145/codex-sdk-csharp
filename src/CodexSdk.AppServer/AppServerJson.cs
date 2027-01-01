@@ -89,15 +89,19 @@ internal static class ProtocolSchemas
         using var stream = typeof(AppServerJson).Assembly.GetManifestResourceStream("CodexSdk.AppServer.Protocol.Schema.json")!;
         var root = JsonNode.Parse(stream)!.AsObject();
         root["$id"] = SchemaId.AbsoluteUri;
-        return JsonSchema.FromText(root.ToJsonString());
+        return JsonSchema.FromText(root.ToJsonString(), new BuildOptions());
     }
 
     internal static bool Matches(string path, JsonElement value)
     {
         var schema = Schemas.GetOrAdd(path, static key =>
-            JsonSchema.FromText(JsonSerializer.Serialize(new Dictionary<string, string> { ["$ref"] = SchemaId.AbsoluteUri + "#" + key })));
+        {
+            var buildOptions = new BuildOptions();
+            buildOptions.SchemaRegistry.Register(SchemaId, Root);
+            var reference = new Dictionary<string, string> { ["$ref"] = SchemaId.AbsoluteUri + "#" + key };
+            return JsonSchema.FromText(JsonSerializer.Serialize(reference), buildOptions);
+        });
         var options = new EvaluationOptions { OutputFormat = OutputFormat.Flag };
-        options.SchemaRegistry.Register(SchemaId, Root);
         return schema.Evaluate(value, options).IsValid;
     }
 
