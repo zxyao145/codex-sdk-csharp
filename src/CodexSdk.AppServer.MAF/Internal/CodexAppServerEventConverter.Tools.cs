@@ -6,6 +6,8 @@ namespace OpenAI.CodexSdk.AppServer.MAF.Internal;
 
 internal sealed partial class CodexAppServerEventConverter
 {
+    private static readonly JsonSerializerOptions ToolJsonOptions = AppServerJson.CreateOptions();
+
     private bool TryConvertStandardTool(
         ThreadItem item,
         AppServerNotification notification,
@@ -24,18 +26,18 @@ internal sealed partial class CodexAppServerEventConverter
                 break;
             case FileChangeThreadItem change:
                 tool = "fileChange";
-                arguments = new() { ["changes"] = JsonSerializer.SerializeToElement(change.Changes, AppServerJson.CreateOptions()) };
+                arguments = new() { ["changes"] = JsonSerializer.SerializeToElement(change.Changes, ToolJsonOptions) };
                 additionalProperties = change.AdditionalProperties;
                 break;
             case WebSearchThreadItem search:
                 tool = "webSearch";
                 arguments = new() { ["query"] = search.Query };
                 if (search.Action.IsDefined)
-                    arguments["action"] = JsonSerializer.SerializeToElement(search.Action.Value, AppServerJson.CreateOptions());
+                    arguments["action"] = JsonSerializer.SerializeToElement(search.Action.Value, ToolJsonOptions);
                 additionalProperties = search.AdditionalProperties;
                 break;
             case CollabAgentToolCallThreadItem collab:
-                tool = JsonSerializer.SerializeToElement(collab.Tool, AppServerJson.CreateOptions()).GetString()!;
+                tool = JsonSerializer.SerializeToElement(collab.Tool, ToolJsonOptions).GetString()!;
                 arguments = new()
                 {
                     ["senderThreadId"] = collab.SenderThreadId,
@@ -55,7 +57,7 @@ internal sealed partial class CodexAppServerEventConverter
         var protocolCallId = GetProtocolCallId(additionalProperties);
         var callId = GetMafCallId(protocolCallId, item.Id);
         var toolMetadata = CreateToolMetadata(notification, item.Id, protocolCallId, tool, namespaceName: null, server: null);
-        var output = JsonSerializer.SerializeToElement(item, item.GetType(), AppServerJson.CreateOptions());
+        var output = JsonSerializer.SerializeToElement(item, item.GetType(), ToolJsonOptions);
         if (output.TryGetProperty("status", out var status))
             toolMetadata["status"] = status.GetString();
         contents.Add(CreateContent(new FunctionCallContent(callId, tool, arguments), notification, item.Id, null, protocolCallId, toolMetadata));
